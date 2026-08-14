@@ -1,0 +1,6 @@
+import { Prisma } from '@prisma/client'; import { AppError, conflict, notFound } from '../utils/errors.js';
+export type PayableInvoice={status:string;total:Prisma.Decimal|number|string};
+export function assertManualPayment(invoice:PayableInvoice|null|undefined,amount:string|number,paidAt:Date,methodExists:boolean,methodActive:boolean,notes?:string){
+ if(!invoice)throw notFound('Invoice not found'); if(invoice.status==='CANCELLED')throw conflict('This invoice has been cancelled'); if(invoice.status==='PAID')throw conflict('This invoice has already been paid'); if(!['PENDING','OVERDUE'].includes(invoice.status))throw conflict('Invoice is not payable');
+ const value=new Prisma.Decimal(amount); const total=new Prisma.Decimal(invoice.total); if(value.lessThanOrEqualTo(0))throw new AppError(400,'Payment amount must be greater than zero'); if(!value.equals(total))throw new AppError(400,'Payment amount must equal the invoice outstanding amount'); if(Number.isNaN(paidAt.getTime())||paidAt.getTime()>Date.now()+86_400_000)throw new AppError(400,'Payment date is invalid'); if(!methodExists)throw notFound('Payment method not found'); if(!methodActive)throw conflict('Payment method is not active'); if(notes&&notes.length>5000)throw new AppError(400,'Payment notes are too long');
+}

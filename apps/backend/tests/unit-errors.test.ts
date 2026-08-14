@@ -1,0 +1,2 @@
+import { describe, expect, it } from 'vitest'; import { AppError, conflict, notFound } from '../src/utils/errors.js';
+describe('application error helpers',()=>{it('maps not found and conflict consistently',()=>{expect(notFound().status).toBe(404);expect(conflict('duplicate').status).toBe(409)});it('preserves validation details',()=>{const e=new AppError(400,'Validation failed',{email:['Invalid']});expect(e.errors).toEqual({email:['Invalid']})})});

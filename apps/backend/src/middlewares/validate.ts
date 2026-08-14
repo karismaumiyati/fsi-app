@@ -1,0 +1,2 @@
+import type { NextFunction, Request, Response } from 'express'; import type { ZodTypeAny } from 'zod'; import { AppError } from '../utils/errors.js';
+export const validate = (schema: ZodTypeAny, target: 'body' | 'query' | 'params' = 'body') => (req: Request, _res: Response, next: NextFunction) => { const parsed = schema.safeParse(req[target]); if (!parsed.success) return next(new AppError(400, 'Validation failed', parsed.error.flatten().fieldErrors)); (req as any)[target] = parsed.data; next(); };

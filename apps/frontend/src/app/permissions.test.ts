@@ -1,0 +1,2 @@
+import { describe, expect, it } from 'vitest'; import { anyPermit, permits } from './permissions';
+describe('permission helper',()=>{it('accepts exact and wildcard permissions',()=>{expect(permits(['customer.view'],'customer.view')).toBe(true);expect(permits(['*'],'customer.delete')).toBe(true)});it('rejects unavailable permission and supports any helper',()=>{expect(permits(['customer.view'],'customer.delete')).toBe(false);expect(anyPermit(['invoice.view'],'customer.view','invoice.view')).toBe(true)})});

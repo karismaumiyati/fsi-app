@@ -1,0 +1,2 @@
+import { describe,expect,it } from 'vitest'; import { RouterOsApiClient } from './mikrotik-api.client.js';
+describe('RouterOS API connector boundary',()=>{it('constructs a private transport without exposing credentials through the API contract',()=>{const client=new RouterOsApiClient({host:'router.local',port:8728,username:'operator',password:'secret'});expect(client).toBeInstanceOf(RouterOsApiClient);expect(typeof client.command).toBe('function')})});

@@ -1,0 +1,994 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CustomerStatus {
+  PROSPECT
+  PLANNED
+  ACTIVE
+  SUSPENDED
+  ISOLATED
+  TERMINATED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  PAID
+  OVERDUE
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+
+enum TicketStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  PENDING
+  RESOLVED
+  CLOSED
+}
+
+enum QualityCheckStatus {
+  PENDING
+  PASSED
+  FAILED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum NetworkNodeType {
+  SERVER
+  MIKROTIK
+  OLT
+  ODC
+  ODP
+  JOINT_CLOSURE
+  CUSTOMER
+}
+
+enum TopologyPointType {
+  SERVER
+  OLT
+  ODC
+  ODP
+  JOIN_CLOSURE
+}
+
+enum DeviceStatus {
+  ONLINE
+  OFFLINE
+  UNKNOWN
+  MAINTENANCE
+}
+
+enum StockTransactionType {
+  IN
+  OUT
+  ADJUSTMENT
+  TRANSFER
+}
+
+enum IpStatus {
+  AVAILABLE
+  ASSIGNED
+  RESERVED
+  BLOCKED
+}
+
+enum FinanceStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum NotificationChannel {
+  WHATSAPP
+  TELEGRAM
+  EMAIL
+  PUSH
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LEAVE
+  SICK
+  ABSENT
+}
+
+enum BillingCycle {
+  MONTHLY
+  CUSTOM
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique @db.VarChar(191)
+  username          String             @unique @db.VarChar(100)
+  passwordHash      String             @db.VarChar(255)
+  status            UserStatus         @default(ACTIVE)
+  failedLoginCount  Int                @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  deletedAt         DateTime?          @map("deleted_at")
+  customPermissionsEnabled Boolean     @default(false) @map("custom_permissions_enabled")
+  roles             UserRole[]
+  permissionOverrides UserPermission[]
+  sessions          Session[]
+  loginHistories    LoginHistory[]
+  auditLogs         AuditLog[]
+  employee          Employee?
+  customer          Customer?          @relation("CustomerPortalUser", fields: [customerId], references: [id])
+  customerId        String?            @unique @map("customer_id")
+  collector         Collector?
+  agent             Agent?
+  ticketAssignments TicketAssignment[]
+  ticketComments    TicketComment[]
+  uploadedTicketDocuments TicketDocument[] @relation("TicketDocumentUploader")
+  reviewedTicketQualityChecks TicketQualityCheck[] @relation("TicketQualityReviewer")
+
+  @@map("users")
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  code        String           @unique @db.VarChar(80)
+  name        String           @db.VarChar(100)
+  description String?          @db.Text
+  users       UserRole[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique @db.VarChar(120)
+  module      String           @db.VarChar(80)
+  action      String           @db.VarChar(40)
+  description String?          @db.Text
+  roles       RolePermission[]
+  userOverrides UserPermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId String @map("user_id")
+  roleId String @map("role_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id")
+  permissionId String     @map("permission_id")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserPermission {
+  userId       String     @map("user_id")
+  permissionId String     @map("permission_id")
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+  @@map("user_permissions")
+}
+
+model Session {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id")
+  refreshTokenHash String    @unique @db.VarChar(255)
+  ipAddress        String?   @db.VarChar(64)
+  userAgent        String?   @db.Text
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+}
+
+model LoginHistory {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  email     String   @db.VarChar(191)
+  succeeded Boolean
+  ipAddress String?  @db.VarChar(64)
+  userAgent String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([email, createdAt])
+  @@map("login_histories")
+}
+
+model Customer {
+  id               String              @id @default(cuid())
+  code             String              @unique @db.VarChar(50)
+  name             String              @db.VarChar(191)
+  nik              String?             @unique @db.VarChar(40)
+  phone            String              @db.VarChar(30)
+  whatsapp         String?             @db.VarChar(30)
+  email            String?             @db.VarChar(191)
+  address          String              @db.Text
+  latitude         Decimal?            @db.Decimal(10, 7)
+  longitude        Decimal?            @db.Decimal(10, 7)
+  status           CustomerStatus      @default(PROSPECT)
+  installationDate DateTime?           @map("installation_date")
+  billingDay       Int?                @map("billing_day")
+  notes            String?             @db.Text
+  photoUrl         String?             @map("photo_url") @db.VarChar(500)
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+  deletedAt        DateTime?           @map("deleted_at")
+  subscriptions    CustomerPackage[]
+  devices          CustomerDevice[]
+  invoices         Invoice[]
+  tickets          Ticket[]
+  ipAddresses      IpAddress[]
+  collectorLinks   CollectorCustomer[]
+  networkNode      NetworkNode?
+  customerAddons   CustomerAddon[]
+  receivables      Receivable[]
+  pppoeAccounts    PppoeAccount[]
+  portalUser       User?               @relation("CustomerPortalUser")
+
+  @@index([status, name])
+  @@map("customers")
+}
+
+model Package {
+  id            String            @id @default(cuid())
+  name          String            @unique @db.VarChar(120)
+  bandwidthProfileId String?      @map("bandwidth_profile_id")
+  downloadMbps  Int               @map("download_mbps")
+  uploadMbps    Int               @map("upload_mbps")
+  price         Decimal           @db.Decimal(14, 2)
+  billingCycle  BillingCycle      @default(MONTHLY) @map("billing_cycle")
+  burstConfig   Json?             @map("burst_config")
+  description   String?           @db.Text
+  isActive      Boolean           @default(true) @map("is_active")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+  subscriptions CustomerPackage[]
+  pppoeAccounts PppoeAccount[]
+  bandwidthProfile BandwidthProfile? @relation(fields:[bandwidthProfileId],references:[id])
+
+  @@index([bandwidthProfileId])
+  @@map("packages")
+}
+
+model BandwidthProfile {
+  id           String       @id @default(cuid())
+  name         String       @unique @db.VarChar(120)
+  downloadMbps Int          @map("download_mbps")
+  uploadMbps   Int          @map("upload_mbps")
+  status       DeviceStatus @default(UNKNOWN)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  packages     Package[]
+
+  @@map("bandwidth_profiles")
+}
+
+model Addon {
+  id             String          @id @default(cuid())
+  name           String          @unique @db.VarChar(120)
+  description    String?         @db.Text
+  price          Decimal         @db.Decimal(14, 2)
+  billingType    BillingCycle    @default(MONTHLY) @map("billing_type")
+  isActive       Boolean         @default(true) @map("is_active")
+  customerAddons CustomerAddon[]
+
+  @@map("addons")
+}
+
+model CustomerPackage {
+  id         String    @id @default(cuid())
+  customerId String    @map("customer_id")
+  packageId  String    @map("package_id")
+  startedAt  DateTime  @default(now()) @map("started_at")
+  endedAt    DateTime? @map("ended_at")
+  price      Decimal   @db.Decimal(14, 2)
+  isActive   Boolean   @default(true) @map("is_active")
+  customer   Customer  @relation(fields: [customerId], references: [id])
+  package    Package   @relation(fields: [packageId], references: [id])
+
+  @@index([customerId, isActive])
+  @@map("customer_packages")
+}
+
+model CustomerAddon {
+  customerId String   @map("customer_id")
+  addonId    String   @map("addon_id")
+  isActive   Boolean  @default(true) @map("is_active")
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  addon      Addon    @relation(fields: [addonId], references: [id])
+
+  @@id([customerId, addonId])
+  @@map("customer_addons")
+}
+
+model CustomerDevice {
+  id                     String       @id @default(cuid())
+  customerId             String       @map("customer_id")
+  mikrotikId             String?      @map("mikrotik_id")
+  oltId                  String?      @map("olt_id")
+  odpId                  String?      @map("odp_id")
+  onuSerial              String?      @unique @map("onu_serial") @db.VarChar(100)
+  pppoeUsername          String?      @unique @map("pppoe_username") @db.VarChar(100)
+  encryptedPppoePassword String?      @map("encrypted_pppoe_password") @db.Text
+  macAddress             String?      @map("mac_address") @db.VarChar(30)
+  status                 DeviceStatus @default(UNKNOWN)
+  customer               Customer     @relation(fields: [customerId], references: [id])
+  mikrotik               Mikrotik?    @relation(fields: [mikrotikId], references: [id])
+  olt                    Olt?         @relation(fields: [oltId], references: [id])
+  odp                    NetworkNode? @relation("OdpDevices", fields: [odpId], references: [id])
+
+  @@index([customerId, status])
+  @@map("customer_devices")
+}
+
+model PppoeAccount {
+  id                String       @id @default(cuid())
+  username          String       @unique @db.VarChar(100)
+  encryptedPassword String       @map("encrypted_password") @db.Text
+  customerId        String       @map("customer_id")
+  networkId         String       @map("network_id")
+  packageId         String       @map("package_id")
+  status            DeviceStatus @default(UNKNOWN)
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+  customer          Customer     @relation(fields:[customerId],references:[id])
+  network           NetworkNode  @relation(fields:[networkId],references:[id])
+  package           Package      @relation(fields:[packageId],references:[id])
+
+  @@index([customerId,status])
+  @@index([networkId,status])
+  @@map("pppoe_accounts")
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  number         String        @unique @db.VarChar(60)
+  customerId     String        @map("customer_id")
+  periodStart    DateTime      @map("period_start")
+  periodEnd      DateTime      @map("period_end")
+  dueDate        DateTime      @map("due_date")
+  subtotal       Decimal       @db.Decimal(14, 2)
+  discountAmount Decimal       @default(0) @map("discount_amount") @db.Decimal(14, 2)
+  adminFee       Decimal       @default(0) @map("admin_fee") @db.Decimal(14, 2)
+  total          Decimal       @db.Decimal(14, 2)
+  status         InvoiceStatus @default(DRAFT)
+  paidAt         DateTime?     @map("paid_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  customer       Customer      @relation(fields: [customerId], references: [id])
+  items          InvoiceItem[]
+  payments       Payment[]
+
+  @@index([customerId, status, dueDate])
+  @@unique([customerId, periodStart, periodEnd])
+  @@map("invoices")
+}
+
+model InvoiceSequence {
+  dateKey    String @id @map("date_key") @db.VarChar(8)
+  lastNumber Int    @map("last_number")
+
+  @@map("invoice_sequences")
+}
+
+model InvoiceItem {
+  id          String  @id @default(cuid())
+  invoiceId   String  @map("invoice_id")
+  description String  @db.VarChar(255)
+  quantity    Int     @default(1)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(14, 2)
+  amount      Decimal @db.Decimal(14, 2)
+  metadata    Json?
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_items")
+}
+
+model PaymentMethod {
+  id       String    @id @default(cuid())
+  code     String    @unique @db.VarChar(50)
+  name     String    @db.VarChar(100)
+  isActive Boolean   @default(true) @map("is_active")
+  payments Payment[]
+
+  @@map("payment_methods")
+}
+
+model PaymentGateway {
+  id              String    @id @default(cuid())
+  code            String    @unique @db.VarChar(50)
+  name            String    @db.VarChar(100)
+  encryptedConfig String?   @map("encrypted_config") @db.Text
+  isActive        Boolean   @default(false) @map("is_active")
+  payments        Payment[]
+
+  @@map("payment_gateways")
+}
+
+model Payment {
+  id             String          @id @default(cuid())
+  invoiceId      String          @map("invoice_id")
+  methodId       String          @map("method_id")
+  gatewayId      String?         @map("gateway_id")
+  externalId     String?         @unique @map("external_id") @db.VarChar(191)
+  amount         Decimal         @db.Decimal(14, 2)
+  status         PaymentStatus   @default(PENDING)
+  paidAt         DateTime?       @map("paid_at")
+  verifiedAt     DateTime?       @map("verified_at")
+  webhookPayload Json?           @map("webhook_payload")
+  notes          String?         @db.Text
+  createdAt      DateTime        @default(now()) @map("created_at")
+  invoice        Invoice         @relation(fields: [invoiceId], references: [id])
+  method         PaymentMethod   @relation(fields: [methodId], references: [id])
+  gateway        PaymentGateway? @relation(fields: [gatewayId], references: [id])
+
+  @@index([invoiceId, status])
+  @@map("payments")
+}
+
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  provider    String    @db.VarChar(50)
+  eventId     String    @db.VarChar(191)
+  payload     Json
+  processedAt DateTime? @map("processed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@unique([provider, eventId])
+  @@map("webhook_events")
+}
+
+model Discount {
+  id                 String    @id @default(cuid())
+  code               String    @unique @db.VarChar(60)
+  type               String    @db.VarChar(20)
+  value              Decimal   @db.Decimal(14, 2)
+  startsAt           DateTime  @map("starts_at")
+  endsAt             DateTime? @map("ends_at")
+  minimumTransaction Decimal?  @map("minimum_transaction") @db.Decimal(14, 2)
+  maximumDiscount    Decimal?  @map("maximum_discount") @db.Decimal(14, 2)
+  packageId          String?   @map("package_id")
+  customerId         String?   @map("customer_id")
+  isActive           Boolean   @default(true) @map("is_active")
+
+  @@map("discounts")
+}
+
+model Mikrotik {
+  id                  String           @id @default(cuid())
+  name                String           @unique @db.VarChar(120)
+  publicIp            String?          @map("public_ip") @db.VarChar(64)
+  localIp             String           @map("local_ip") @db.VarChar(64)
+  apiPort             Int              @default(8728) @map("api_port")
+  username            String           @db.VarChar(100)
+  encryptedCredential String           @map("encrypted_credential") @db.Text
+  connectionType      String           @map("connection_type") @db.VarChar(30)
+  status              DeviceStatus     @default(UNKNOWN)
+  lastSeenAt          DateTime?        @map("last_seen_at")
+  devices             CustomerDevice[]
+
+  @@map("mikrotiks")
+}
+
+model Olt {
+  id                  String           @id @default(cuid())
+  name                String           @unique @db.VarChar(120)
+  vendor              String           @db.VarChar(80)
+  model               String?          @db.VarChar(80)
+  ipAddress           String           @map("ip_address") @db.VarChar(64)
+  protocol            String?          @db.VarChar(30)
+  port                Int?
+  username            String?          @db.VarChar(100)
+  encryptedCredential String?          @map("encrypted_credential") @db.Text
+  ipMode              String           @default("GLOBAL_PUBLIC") @map("ip_mode") @db.VarChar(30)
+  publicIp            String?          @map("public_ip") @db.VarChar(64)
+  technology          String?          @db.VarChar(80)
+  mikrotikNetworkId   String?          @map("mikrotik_network_id")
+  status              DeviceStatus     @default(UNKNOWN)
+  description         String?          @db.Text
+  devices             CustomerDevice[]
+  odcs                NetworkNode[]    @relation("OltOdcs")
+  mikrotikNetwork     NetworkNode?     @relation("OltMikrotik", fields: [mikrotikNetworkId], references: [id], onDelete: SetNull)
+
+  @@map("olts")
+}
+
+model AcsDevice {
+  id           String       @id @default(cuid())
+  serialNumber String       @unique @map("serial_number") @db.VarChar(120)
+  manufacturer String?      @db.VarChar(120)
+  productClass String?      @map("product_class") @db.VarChar(120)
+  firmware     String?      @db.VarChar(120)
+  ipAddress    String?      @map("ip_address") @db.VarChar(64)
+  macAddress   String?      @map("mac_address") @db.VarChar(30)
+  status       DeviceStatus @default(UNKNOWN)
+  lastInformAt DateTime?    @map("last_inform_at")
+  rawData      Json?        @map("raw_data")
+
+  @@map("acs_devices")
+}
+
+model NetworkNode {
+  id              String              @id @default(cuid())
+  type            NetworkNodeType
+  code            String?             @unique @db.VarChar(80)
+  name            String              @db.VarChar(120)
+  address         String?             @db.Text
+  latitude        Decimal?            @db.Decimal(10, 7)
+  longitude       Decimal?            @db.Decimal(10, 7)
+  photoUrl        String?             @map("photo_url") @db.VarChar(500)
+  description     String?             @db.Text
+  capacityPorts   Int                 @default(0) @map("capacity_ports")
+  status          DeviceStatus        @default(UNKNOWN)
+  customerId      String?             @unique @map("customer_id")
+  mikrotikNetworkId String?           @map("mikrotik_network_id")
+  oltId           String?             @map("olt_id")
+  odcId           String?             @map("odc_id")
+  customer        Customer?           @relation(fields: [customerId], references: [id])
+  odpDevices      CustomerDevice[]    @relation("OdpDevices")
+  fromConnections NetworkConnection[] @relation("ConnectionFrom")
+  toConnections   NetworkConnection[] @relation("ConnectionTo")
+  pppoeAccounts  PppoeAccount[]
+  mikrotikNetwork NetworkNode?        @relation("ServerMikrotik", fields: [mikrotikNetworkId], references: [id], onDelete: SetNull)
+  serversUsingMikrotik NetworkNode[]   @relation("ServerMikrotik")
+  olt             Olt?                @relation("OltOdcs", fields: [oltId], references: [id], onDelete: Restrict)
+  odps            NetworkNode[]       @relation("OdcOdps")
+  odc             NetworkNode?        @relation("OdcOdps", fields: [odcId], references: [id], onDelete: Restrict)
+  oltsUsingMikrotik Olt[]              @relation("OltMikrotik")
+
+  @@index([type, status])
+  @@index([oltId])
+  @@index([odcId])
+  @@map("network_nodes")
+}
+
+model NetworkConnection {
+  id           String       @id @default(cuid())
+  fromNodeId   String       @map("from_node_id")
+  toNodeId     String       @map("to_node_id")
+  cableType    String?      @map("cable_type") @db.VarChar(80)
+  lengthMeters Decimal?     @map("length_meters") @db.Decimal(10, 2)
+  status       DeviceStatus @default(UNKNOWN)
+  fromNode     NetworkNode  @relation("ConnectionFrom", fields: [fromNodeId], references: [id])
+  toNode       NetworkNode  @relation("ConnectionTo", fields: [toNodeId], references: [id])
+
+  @@unique([fromNodeId, toNodeId])
+  @@map("network_connections")
+}
+
+model TopologyMapping {
+  id                   String            @id @default(cuid())
+  sourcePointType      TopologyPointType @map("source_point_type")
+  sourcePointId        String            @map("source_point_id") @db.VarChar(191)
+  destinationPointType TopologyPointType @map("destination_point_type")
+  destinationPointId   String            @map("destination_point_id") @db.VarChar(191)
+  connectionType       String            @map("connection_type") @db.VarChar(80)
+  notes                String?           @db.Text
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  @@unique([sourcePointType, sourcePointId, destinationPointType, destinationPointId])
+  @@index([sourcePointType, sourcePointId])
+  @@index([destinationPointType, destinationPointId])
+  @@map("topology_mappings")
+}
+
+model IpPool {
+  id        String      @id @default(cuid())
+  name      String      @unique @db.VarChar(100)
+  cidr      String      @unique @db.VarChar(64)
+  gateway   String?     @db.VarChar(64)
+  type      String      @db.VarChar(20)
+  addresses IpAddress[]
+
+  @@map("ip_pools")
+}
+
+model IpAddress {
+  id         String    @id @default(cuid())
+  poolId     String    @map("pool_id")
+  address    String    @unique @db.VarChar(64)
+  status     IpStatus  @default(AVAILABLE)
+  customerId String?   @map("customer_id")
+  deviceId   String?   @map("device_id")
+  pool       IpPool    @relation(fields: [poolId], references: [id])
+  customer   Customer? @relation(fields: [customerId], references: [id])
+
+  @@index([poolId, status])
+  @@map("ip_addresses")
+}
+
+model Ticket {
+  id          String             @id @default(cuid())
+  number      String             @unique @db.VarChar(60)
+  customerId  String             @map("customer_id")
+  category    String             @db.VarChar(80)
+  subject     String             @db.VarChar(255)
+  description String             @db.Text
+  priority    Priority           @default(MEDIUM)
+  status      TicketStatus       @default(OPEN)
+  resolvedAt  DateTime?          @map("resolved_at")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+  customer    Customer           @relation(fields: [customerId], references: [id])
+  assignments TicketAssignment[]
+  comments    TicketComment[]
+  documents   TicketDocument[]
+  qualityCheck TicketQualityCheck?
+
+  @@index([status, priority, createdAt])
+  @@map("tickets")
+}
+
+model TicketAssignment {
+  ticketId   String   @map("ticket_id")
+  userId     String   @map("user_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@id([ticketId, userId])
+  @@map("ticket_assignments")
+}
+
+model TicketComment {
+  id        String   @id @default(cuid())
+  ticketId  String   @map("ticket_id")
+  userId    String   @map("user_id")
+  message   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("ticket_comments")
+}
+
+model TicketDocument {
+  id           String   @id @default(cuid())
+  ticketId     String   @map("ticket_id")
+  uploaderId   String   @map("uploader_id")
+  fileName     String   @map("file_name") @db.VarChar(255)
+  mimeType     String   @map("mime_type") @db.VarChar(120)
+  storageKey   String   @unique @map("storage_key") @db.VarChar(500)
+  sizeBytes    Int      @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at")
+  ticket       Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  uploader     User     @relation("TicketDocumentUploader", fields: [uploaderId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_documents")
+}
+
+model TicketQualityCheck {
+  id         String             @id @default(cuid())
+  ticketId   String             @unique @map("ticket_id")
+  status     QualityCheckStatus @default(PENDING)
+  reviewerId String?            @map("reviewer_id")
+  notes      String?            @db.Text
+  reviewedAt DateTime?          @map("reviewed_at")
+  createdAt  DateTime           @default(now()) @map("created_at")
+  updatedAt  DateTime           @updatedAt @map("updated_at")
+  ticket     Ticket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  reviewer   User?              @relation("TicketQualityReviewer", fields: [reviewerId], references: [id])
+
+  @@index([status, reviewedAt])
+  @@map("ticket_quality_checks")
+}
+
+model InstallationPlan {
+  id               String   @id @default(cuid())
+  customerId       String   @map("customer_id")
+  odpId            String   @map("odp_id")
+  odcId            String?  @map("odc_id")
+  technicianUserId String?  @map("technician_user_id")
+  ticketId         String   @unique @map("ticket_id")
+  scheduledAt      DateTime? @map("scheduled_at")
+  notes            String?  @db.Text
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@index([odpId])
+  @@index([customerId])
+  @@map("installation_plans")
+}
+
+model InventoryCategory {
+  id    String          @id @default(cuid())
+  name  String          @unique @db.VarChar(100)
+  items InventoryItem[]
+
+  @@map("inventory_categories")
+}
+
+model Warehouse {
+  id      String          @id @default(cuid())
+  name    String          @unique @db.VarChar(100)
+  address String?         @db.Text
+  items   InventoryItem[]
+
+  @@map("warehouses")
+}
+
+model Supplier {
+  id      String  @id @default(cuid())
+  name    String  @unique @db.VarChar(191)
+  phone   String? @db.VarChar(30)
+  address String? @db.Text
+  debts   Debt[]
+
+  @@map("suppliers")
+}
+
+model InventoryItem {
+  id           String                 @id @default(cuid())
+  sku          String                 @unique @db.VarChar(80)
+  name         String                 @db.VarChar(191)
+  categoryId   String                 @map("category_id")
+  warehouseId  String                 @map("warehouse_id")
+  serialNumber String?                @unique @map("serial_number") @db.VarChar(120)
+  macAddress   String?                @unique @map("mac_address") @db.VarChar(30)
+  quantity     Int                    @default(0)
+  minimumStock Int                    @default(0) @map("minimum_stock")
+  status       String                 @db.VarChar(30)
+  category     InventoryCategory      @relation(fields: [categoryId], references: [id])
+  warehouse    Warehouse              @relation(fields: [warehouseId], references: [id])
+  transactions InventoryTransaction[]
+
+  @@index([categoryId, warehouseId])
+  @@map("inventory_items")
+}
+
+model InventoryTransaction {
+  id            String               @id @default(cuid())
+  itemId        String               @map("item_id")
+  type          StockTransactionType
+  quantity      Int
+  referenceType String?              @map("reference_type") @db.VarChar(50)
+  referenceId   String?              @map("reference_id") @db.VarChar(191)
+  notes         String?              @db.Text
+  createdAt     DateTime             @default(now()) @map("created_at")
+  item          InventoryItem        @relation(fields: [itemId], references: [id])
+
+  @@index([itemId, createdAt])
+  @@map("inventory_transactions")
+}
+
+model Income {
+  id            String   @id @default(cuid())
+  category      String   @db.VarChar(100)
+  amount        Decimal  @db.Decimal(14, 2)
+  occurredAt    DateTime @map("occurred_at")
+  source        String?  @db.VarChar(120)
+  description   String?  @db.Text
+  attachmentUrl String?  @map("attachment_url") @db.VarChar(500)
+
+  @@index([occurredAt])
+  @@map("income")
+}
+
+model Expense {
+  id            String   @id @default(cuid())
+  category      String   @db.VarChar(100)
+  amount        Decimal  @db.Decimal(14, 2)
+  occurredAt    DateTime @map("occurred_at")
+  description   String?  @db.Text
+  attachmentUrl String?  @map("attachment_url") @db.VarChar(500)
+
+  @@index([occurredAt])
+  @@map("expenses")
+}
+
+model Debt {
+  id         String        @id @default(cuid())
+  supplierId String        @map("supplier_id")
+  amount     Decimal       @db.Decimal(14, 2)
+  dueDate    DateTime      @map("due_date")
+  status     FinanceStatus @default(PENDING)
+  supplier   Supplier      @relation(fields: [supplierId], references: [id])
+
+  @@map("debts")
+}
+
+model Receivable {
+  id         String        @id @default(cuid())
+  customerId String        @map("customer_id")
+  invoiceId  String?       @unique @map("invoice_id")
+  amount     Decimal       @db.Decimal(14, 2)
+  dueDate    DateTime      @map("due_date")
+  status     FinanceStatus @default(PENDING)
+  customer   Customer      @relation(fields: [customerId], references: [id])
+
+  @@index([status, dueDate])
+  @@map("receivables")
+}
+
+model Employee {
+  id          String       @id @default(cuid())
+  userId      String?      @unique @map("user_id")
+  code        String       @unique @db.VarChar(50)
+  name        String       @db.VarChar(191)
+  phone       String       @db.VarChar(30)
+  email       String?      @unique @db.VarChar(191)
+  position    String       @db.VarChar(100)
+  status      UserStatus   @default(ACTIVE)
+  user        User?        @relation(fields: [userId], references: [id])
+  attendances Attendance[]
+
+  @@map("employees")
+}
+
+model Attendance {
+  id         String           @id @default(cuid())
+  employeeId String           @map("employee_id")
+  checkInAt  DateTime?        @map("check_in_at")
+  checkOutAt DateTime?        @map("check_out_at")
+  latitude   Decimal?         @db.Decimal(10, 7)
+  longitude  Decimal?         @db.Decimal(10, 7)
+  status     AttendanceStatus @default(PRESENT)
+  employee   Employee         @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, checkInAt])
+  @@map("attendance")
+}
+
+model Collector {
+  id             String              @id @default(cuid())
+  userId         String              @unique @map("user_id")
+  commissionRate Decimal             @default(0) @map("commission_rate") @db.Decimal(5, 2)
+  user           User                @relation(fields: [userId], references: [id])
+  customers      CollectorCustomer[]
+
+  @@map("collectors")
+}
+
+model CollectorCustomer {
+  collectorId String    @map("collector_id")
+  customerId  String    @map("customer_id")
+  collector   Collector @relation(fields: [collectorId], references: [id], onDelete: Cascade)
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@id([collectorId, customerId])
+  @@map("collector_customers")
+}
+
+model Agent {
+  id           String             @id @default(cuid())
+  userId       String             @unique @map("user_id")
+  balance      Decimal            @default(0) @db.Decimal(14, 2)
+  user         User               @relation(fields: [userId], references: [id])
+  transactions AgentTransaction[]
+
+  @@map("agents")
+}
+
+model AgentTransaction {
+  id          String   @id @default(cuid())
+  agentId     String   @map("agent_id")
+  type        String   @db.VarChar(40)
+  amount      Decimal  @db.Decimal(14, 2)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  agent       Agent    @relation(fields: [agentId], references: [id])
+
+  @@index([agentId, createdAt])
+  @@map("agent_transactions")
+}
+
+model NotificationTemplate {
+  id       String              @id @default(cuid())
+  code     String              @unique @db.VarChar(80)
+  channel  NotificationChannel
+  subject  String?             @db.VarChar(191)
+  body     String              @db.Text
+  isActive Boolean             @default(true) @map("is_active")
+
+  @@map("notification_templates")
+}
+
+model Notification {
+  id           String              @id @default(cuid())
+  customerId   String?             @map("customer_id")
+  channel      NotificationChannel
+  recipient    String              @db.VarChar(191)
+  templateCode String?             @map("template_code") @db.VarChar(80)
+  payload      Json
+  status       NotificationStatus  @default(QUEUED)
+  sentAt       DateTime?           @map("sent_at")
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@map("notifications")
+}
+
+model IntegrationConfig {
+  id              String       @id @default(cuid())
+  provider        String       @unique @db.VarChar(80)
+  encryptedConfig String       @map("encrypted_config") @db.Text
+  status          DeviceStatus @default(UNKNOWN)
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  @@map("integration_configs")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  ipAddress String?  @map("ip_address") @db.VarChar(64)
+  userAgent String?  @map("user_agent") @db.Text
+  module    String   @db.VarChar(80)
+  action    String   @db.VarChar(80)
+  recordId  String?  @map("record_id") @db.VarChar(191)
+  oldValue  Json?    @map("old_value")
+  newValue  Json?    @map("new_value")
+  requestId String?  @map("request_id") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([module, recordId, createdAt])
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  key       String   @id @db.VarChar(120)
+  value     Json
+  isSecret  Boolean  @default(false) @map("is_secret")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}

@@ -1,0 +1,4 @@
+export type DesiredNetworkAccessState='ACCESS_ELIGIBLE'|'SUSPENSION_REQUIRED'|'REVIEW_REQUIRED';
+export type BillingNetworkRuleInput={invoiceStatus:string;dueDate?:Date|string;now?:Date;graceDays:number};
+/** Pure policy only: callers decide whether and when to act on the result. */
+export function desiredNetworkAccessState({invoiceStatus,dueDate,now=new Date(),graceDays}:BillingNetworkRuleInput):DesiredNetworkAccessState{if(!Number.isInteger(graceDays)||graceDays<0)throw new Error('graceDays must be a non-negative integer');if(['PAID','PENDING'].includes(invoiceStatus))return 'ACCESS_ELIGIBLE';if(invoiceStatus!=='OVERDUE'||!dueDate)return 'REVIEW_REQUIRED';const due=new Date(dueDate);if(Number.isNaN(due.getTime()))return 'REVIEW_REQUIRED';const elapsed=Math.max(0,Math.floor((now.getTime()-due.getTime())/86_400_000));return elapsed<=graceDays?'ACCESS_ELIGIBLE':'SUSPENSION_REQUIRED'}

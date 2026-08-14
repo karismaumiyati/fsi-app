@@ -1,0 +1,2 @@
+import { describe,expect,it } from 'vitest'; import { networkAccessStatus } from './network-access.logic.js';
+describe('network access status',()=>{it('derives access only from PPPoE operational status',()=>{expect(networkAccessStatus('ONLINE')).toBe('ACTIVE');expect(networkAccessStatus('OFFLINE')).toBe('AVAILABLE');expect(networkAccessStatus('MAINTENANCE')).toBe('DISABLED');expect(networkAccessStatus('UNKNOWN')).toBe('UNKNOWN')});it('does not use billing state to change access',()=>{expect(networkAccessStatus('OFFLINE')).toBe('AVAILABLE')})});

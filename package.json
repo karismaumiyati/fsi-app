@@ -4,6 +4,9 @@
   "type": "module",
   "version": "0.1.0",
   "packageManager": "pnpm@11.16.0",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "pnpm --parallel --filter ./apps/* dev",
     "build": "pnpm --filter ./apps/frontend build && pnpm --filter ./apps/backend build",

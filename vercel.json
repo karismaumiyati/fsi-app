@@ -1,5 +1,5 @@
 {
-  "installCommand": "pnpm install --frozen-lockfile",
+  "installCommand": "corepack enable && corepack prepare pnpm@11.16.0 --activate && pnpm install --frozen-lockfile",
   "buildCommand": "pnpm db:generate && pnpm --filter @isp/backend build && pnpm --filter @isp/frontend build",
   "outputDirectory": "apps/frontend/dist",
   "rewrites": [

@@ -1,8 +1,8 @@
 import type { MappingPoint, TopologyMapping, TopologyPointType } from "../../repositories/demo";
 
 export const pointKey = (type: string, id: string) => `${type}:${id}`;
-export function serverNetwork(serverId: string, points: MappingPoint[], mappings: TopologyMapping[]) {
-  const included = new Set([pointKey("SERVER", serverId)]);
+export function relatedTopology(rootType: string, rootId: string, points: MappingPoint[], mappings: TopologyMapping[]) {
+  const included = new Set([pointKey(rootType, rootId)]);
   const visibleMappings: TopologyMapping[] = [];
   let changed = true;
   while (changed) {
@@ -20,6 +20,9 @@ export function serverNetwork(serverId: string, points: MappingPoint[], mappings
   const orphans = points.filter(point => orphanTypes.includes(point.type) && !included.has(pointKey(point.type, point.id)));
   return { points: selected, mappings: visibleMappings, orphans };
 }
+
+export const serverNetwork = (serverId: string, points: MappingPoint[], mappings: TopologyMapping[]) =>
+  relatedTopology("SERVER", serverId, points, mappings);
 
 export const isMappable = (point: MappingPoint) => Number.isFinite(point.latitude) && Number.isFinite(point.longitude);
 export const connectionClass = (type: string) => /ODC|FEEDER/i.test(type) ? "odc" : /ODP|DISTRIBUTION/i.test(type) ? "odp" : "device";

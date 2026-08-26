@@ -1,4 +1,4 @@
-# ERD — relational domains
+# ERD - relational domains
 
 The Prisma schema is the authoritative physical schema. This ERD intentionally groups the complete model by bounded domain so it remains readable.
 

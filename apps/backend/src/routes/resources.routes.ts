@@ -118,7 +118,7 @@ const oltBody = z.object({
   description: z.string().max(5000).optional(),
 });
 const topologyBody = z.object({
-  code: z.string().min(2).max(80),
+  code: z.string().min(2).max(80).optional(),
   name: z.string().min(2).max(120),
   address: z.string().max(5000).optional(),
   latitude: z.coerce.number().min(-90).max(90).optional(),
@@ -254,7 +254,7 @@ mount("/expenses", finances("expense"), "expense", finance);
 mount("/networks", networks, "network", network);
 api.get('/reports/operational', checkPermission('report.view'), validate(reportQuery, 'query'), async (req, res, next) => { try { ok(res, await reports.operational(req.query)); } catch (error) { next(error); } });
 api.get('/reports/customers.csv', checkPermission('report.export'), validate(reportQuery, 'query'), async (req, res, next) => { try { const rows = await reports.customersForExport(req.query); res.status(200).type('text/csv').attachment('customers-report.csv').send(reports.customerCsv(rows)); } catch (error) { next(error); } });
-const customerPackageChange=z.object({packageId:z.string().cuid()}),customerPassword=z.object({password:z.string().min(12).max(500)}),customerCash=z.object({invoiceId:z.string().cuid(),amount:z.string().regex(/^\d+(\.\d{1,2})?$/),paidAt:z.string().datetime(),reference:z.string().max(191).optional(),notes:z.string().max(5000).optional()});
+const customerPackageChange=z.object({packageId:z.string().cuid()}),customerPassword=z.object({password:z.string().min(1).max(500)}),customerCash=z.object({invoiceId:z.string().cuid(),amount:z.string().regex(/^\d+(\.\d{1,2})?$/),paidAt:z.string().datetime(),reference:z.string().max(191).optional(),notes:z.string().max(5000).optional()});
 api.put('/customers/:id/package',checkPermission('customer.package_update'),validate(id,'params'),validate(customerPackageChange),async(req,res,next)=>{try{ok(res,await customerOperations.changePackage(req.params.id as string,req.body.packageId,meta(req)))}catch(error){next(error)}});
 api.post('/customers/:id/password',checkPermission('customer.password_update'),validate(id,'params'),validate(customerPassword),async(req,res,next)=>{try{ok(res,await customerOperations.updatePassword(req.params.id as string,req.body.password,meta(req)))}catch(error){next(error)}});
 api.post('/customers/:id/cash-payment',checkPermission('customer.payment'),validate(id,'params'),validate(customerCash),async(req,res,next)=>{try{created(res,await customerOperations.cashPayment(req.params.id as string,req.body,meta(req)),'Cash payment recorded')}catch(error){next(error)}});
@@ -714,7 +714,7 @@ api.get(
           skip: (query.page - 1) * query.limit,
           take: query.limit,
           orderBy: { createdAt: "desc" },
-          include: { user: { select: { email: true, username: true } } },
+          include: { user: { select: { email: true, username: true, employee: { select: { id: true, name: true } } } } },
         }),
         db.auditLog.count(),
       ]);
@@ -791,7 +791,7 @@ bandwidthProfileRoutes.put(
 );
 api.use("/bandwidth-profiles", bandwidthProfileRoutes);
 
-const employeeBody=z.object({name:z.string().min(2).max(191),phone:z.string().min(8).max(30),email:z.string().email(),roleCode:z.string().min(1).max(80),status:z.enum(['ACTIVE','INACTIVE']).optional(),permissions:z.array(z.string().min(1).max(120)).optional()}),employeeCreate=employeeBody.extend({password:z.string().min(12)}),employeePassword=z.object({password:z.string().min(12)});
+const employeeBody=z.object({name:z.string().min(2).max(191),phone:z.string().min(8).max(30),email:z.string().email(),roleCode:z.string().min(1).max(80),status:z.enum(['ACTIVE','INACTIVE']).optional(),permissions:z.array(z.string().min(1).max(120)).optional()}),employeeCreate=employeeBody.extend({password:z.string().min(1)}),employeePassword=z.object({password:z.string().min(1).max(500)});
 const employeeRoutes=Router();
 employeeRoutes.get('/',checkPermission('employee.view'),validate(q,'query'),async(req,res,next)=>{try{const value=await employees.list(req.query);ok(res,value.data,'OK',value.meta)}catch(error){next(error)}});
 employeeRoutes.get('/roles',checkPermission('employee.view'),async(_req,res,next)=>{try{ok(res,await employees.roles())}catch(error){next(error)}});
@@ -803,7 +803,7 @@ employeeRoutes.post('/:id/reset-password',checkPermission('employee.update'),val
 api.use('/employees',employeeRoutes);
 
 const fieldTaskUpdate=z.object({status:z.enum(['IN_PROGRESS','RESOLVED']).optional(),note:z.string().trim().min(1).max(5000).optional()}).refine(value=>value.status!==undefined||value.note!==undefined,{message:'A task status or note is required'});
-const ticketQuery=q.extend({category:z.string().optional(),priority:z.enum(['LOW','MEDIUM','HIGH','CRITICAL']).optional(),employeeId:z.string().cuid().optional()}),ticketCreate=z.object({customerId:z.string().cuid(),category:z.enum(['GANGGUAN','INSTALASI','PEMINDAHAN','QUALITY_CHECK']),priority:z.enum(['LOW','MEDIUM','HIGH','CRITICAL']).default('MEDIUM'),title:z.string().min(3).max(255),description:z.string().min(3).max(5000)}),ticketStatus=z.object({status:z.enum(['ASSIGNED','IN_PROGRESS','RESOLVED','CLOSED']),resolutionNote:z.string().trim().min(1).max(5000).optional()}),ticketAssign=z.object({userId:z.string().cuid()}),ticketNote=z.object({message:z.string().trim().min(1).max(5000)}),ticketDocument=z.object({fileName:z.string().min(1).max(255),mimeType:z.enum(['image/jpeg','image/png','image/webp','application/pdf']),contentBase64:z.string().min(4).max(7_000_000)}),ticketQualityReview=z.object({status:z.enum(['PASSED','FAILED']),notes:z.string().trim().max(5000).optional()});
+const ticketQuery=q.extend({category:z.string().optional(),priority:z.enum(['LOW','MEDIUM','HIGH','CRITICAL']).optional(),employeeId:z.string().cuid().optional()}),ticketCreate=z.object({customerId:z.string().cuid(),category:z.enum(['GANGGUAN','INSTALASI','PEMINDAHAN','QUALITY_CHECK']),priority:z.enum(['LOW','MEDIUM','HIGH','CRITICAL']).default('MEDIUM'),title:z.string().min(3).max(255),description:z.string().max(5000).optional()}),ticketStatus=z.object({status:z.enum(['ASSIGNED','IN_PROGRESS','RESOLVED','CLOSED']),resolutionNote:z.string().trim().min(1).max(5000).optional()}),ticketAssign=z.object({userId:z.string().cuid()}),ticketNote=z.object({message:z.string().trim().min(1).max(5000)}),ticketDocument=z.object({fileName:z.string().min(1).max(255),mimeType:z.enum(['image/jpeg','image/png','image/webp','application/pdf']),contentBase64:z.string().min(4).max(7_000_000)}),ticketQualityReview=z.object({status:z.enum(['PASSED','FAILED']),notes:z.string().trim().max(5000).optional()});
 api.get('/tickets',authorize('SUPER_ADMIN','ADMIN','OPERATOR'),checkPermission('ticket.view'),validate(ticketQuery,'query'),async(req,res,next)=>{try{const value=await tickets.list(req.query);ok(res,value.data,'OK',value.meta)}catch(error){next(error)}});
 api.post('/tickets',authorize('SUPER_ADMIN','ADMIN','OPERATOR'),checkPermission('ticket.create'),validate(ticketCreate),async(req,res,next)=>{try{created(res,await tickets.create(req.body,meta(req)),'Ticket created')}catch(error){next(error)}});
 api.get('/tickets/:id',authorize('SUPER_ADMIN','ADMIN','OPERATOR'),checkPermission('ticket.view'),validate(id,'params'),async(req,res,next)=>{try{ok(res,await tickets.get(req.params.id as string))}catch(error){next(error)}});

@@ -1,4 +1,4 @@
-# API contract baseline — `/api/v1`
+# API contract baseline - `/api/v1`
 
 ## Conventions
 

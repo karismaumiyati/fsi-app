@@ -5,16 +5,17 @@ WORKDIR /app
 RUN corepack enable
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY tsconfig*.json ./
 COPY apps/backend/package.json ./apps/backend/package.json
 COPY packages ./packages
 
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --prod=false
 
 COPY apps/backend ./apps/backend
 
 RUN pnpm --filter @isp/backend prisma:generate
 RUN pnpm --filter @isp/backend build
-RUN pnpm --filter @isp/backend deploy --prod /prod/backend
+RUN pnpm --filter @isp/backend deploy --prod --legacy /prod/backend
 
 FROM node:22-alpine AS runner
 

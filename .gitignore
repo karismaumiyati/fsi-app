@@ -3,7 +3,11 @@ dist/
 .env
 .env.*
 !.env.example
+!.env.production.example
+!.env.test.example
 coverage/
+/.tmp-backend-deploy-check-*/
+/.tmp-backend-deploy-check/
 *.log
 *.tsbuildinfo
 .DS_Store

@@ -9,7 +9,7 @@ Read [architecture](docs/architecture.md), [ERD](docs/erd.md), [API contract](do
 The frontend includes a complete local preview mode by default. It does not require MySQL or Docker and uses local browser data, so the full UI can be inspected safely:
 
 ```powershell
-cd "D:\fsi app"
+cd fsi-app
 pnpm install
 pnpm --filter @isp/frontend dev
 ```

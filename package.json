@@ -13,6 +13,8 @@
     "lint": "pnpm --filter ./apps/frontend lint && pnpm --filter ./apps/backend lint",
     "test": "pnpm --filter ./apps/backend test && pnpm --filter ./apps/frontend test",
     "db:generate": "pnpm --filter ./apps/backend prisma:generate",
+    "db:validate": "pnpm --filter ./apps/backend prisma:validate",
+    "db:push": "pnpm --filter ./apps/backend prisma:push",
     "db:migrate": "pnpm --filter ./apps/backend prisma:migrate",
     "db:seed": "pnpm --filter ./apps/backend prisma:seed"
   },

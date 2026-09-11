@@ -32,7 +32,7 @@ services:
     env_file:
       - .env.production
     environment:
-      DATABASE_URL: ${DATABASE_URL:-mysql://isp_user:change_me@mysql:3306/isp_management}
+      DATABASE_URL: mysql://${MYSQL_USER:-isp_user}:${MYSQL_PASSWORD:-change_me}@mysql:3306/${MYSQL_DATABASE:-isp_management}
     volumes:
       - uploads:/app/uploads
     expose:
@@ -41,6 +41,22 @@ services:
       mysql:
         condition: service_healthy
       redis:
+        condition: service_healthy
+    networks:
+      - app_network
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: builder
+    command: pnpm --filter @isp/backend prisma:push
+    env_file:
+      - .env.production
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER:-isp_user}:${MYSQL_PASSWORD:-change_me}@mysql:3306/${MYSQL_DATABASE:-isp_management}
+    depends_on:
+      mysql:
         condition: service_healthy
     networks:
       - app_network
@@ -54,7 +70,7 @@ services:
     env_file:
       - .env.production
     environment:
-      DATABASE_URL: ${DATABASE_URL:-mysql://isp_user:change_me@mysql:3306/isp_management}
+      DATABASE_URL: mysql://${MYSQL_USER:-isp_user}:${MYSQL_PASSWORD:-change_me}@mysql:3306/${MYSQL_DATABASE:-isp_management}
     volumes:
       - uploads:/app/uploads
     depends_on:
